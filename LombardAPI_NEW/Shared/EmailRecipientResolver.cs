@@ -67,10 +67,13 @@ namespace LombardAPI_NEW.Shared
         }
 
         /// <summary>
-        /// Resolves the DL owner email address(es) from the owner string.
-        /// "NAME (ILOM35124)"          → ILOM35124@{domain}
-        /// "NAME (owner@icicilombard.com)" → owner@icicilombard.com (only if it belongs to the configured domain)
+        /// Resolves the DL owner email address(es) from the owner string. Mail is always sent to
+        /// the configured domain (EmailSettings:EmailDomain), the only domain SMTP is set up for,
+        /// whatever domain the directory returns:
+        /// "NAME (ILOM35124)"                → ILOM35124@{domain}
+        /// "NAME (ILOM35124@ilgicltd.com)"   → ILOM35124@{domain}   (any domain is replaced)
         /// Multiple owners separated by commas inside the brackets are supported.
+        /// The ID is validated (letters, digits, '.', '_', '-'), so no other address can be built.
         /// </summary>
         public List<string> ResolveOwnerEmails(string? dlOwner)
         {
@@ -84,9 +87,10 @@ namespace LombardAPI_NEW.Shared
 
             foreach (var token in match.Groups[1].Value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
-                string? email = token.Contains('@')
-                    ? NormalizeAllowedEmail(token)
-                    : BuildEmailFromEmployeeId(token);
+                // Keep only the ID: "ILOM35124@ilgicltd.com" → "ILOM35124", then add the configured domain.
+                int at = token.IndexOf('@');
+                string id = at >= 0 ? token[..at].Trim() : token;
+                string? email = BuildEmailFromEmployeeId(id);
 
                 // Audit the owner-recipient decision (no address is logged: PII / CWE-117).
                 if (email == null)
